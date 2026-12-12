@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en" class="dark-theme">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord Level Grinder</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230a0a0a'/%3E%3Crect x='4.5' y='13' width='3.8' height='6.5' rx='1.2' fill='%23ededed' fill-opacity='0.45'/%3E%3Crect x='10.1' y='9' width='3.8' height='10.5' rx='1.2' fill='%23ededed' fill-opacity='0.75'/%3E%3Crect x='15.7' y='4.5' width='3.8' height='15' rx='1.2' fill='%23ededed'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <div id="auth-theme-bar" class="auth-theme-bar hidden">
+        <div class="theme-switcher" role="group" aria-label="Color theme">
+            <span class="theme-thumb" aria-hidden="true"></span>
+            <button type="button" class="theme-btn" data-theme-choice="system" title="System theme" aria-label="System theme" aria-pressed="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="14" rx="2" />
+                    <path d="M8 21h8M12 17v4" />
+                </svg>
+            </button>
+            <button type="button" class="theme-btn" data-theme-choice="light" title="Light theme" aria-label="Light theme" aria-pressed="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+            </button>
+            <button type="button" class="theme-btn" data-theme-choice="dark" title="Dark theme" aria-label="Dark theme" aria-pressed="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <main id="view-setup" class="auth-shell hidden">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3" y="13" width="4.5" height="8" rx="1.5" fill="currentColor" opacity="0.45" />
+                    <rect x="9.75" y="8" width="4.5" height="13" rx="1.5" fill="currentColor" opacity="0.72" />
+                    <rect x="16.5" y="3" width="4.5" height="18" rx="1.5" fill="currentColor" />
+                </svg>
+                <span class="brand-name">Discord Level Grinder</span>
+            </div>
+
+            <h1 class="auth-title">Initial Panel Setup</h1>
+            <p class="auth-subtitle">
+                Enter the one-time Setup Key printed in your terminal to initialize this panel.
+            </p>
+
+            <form id="form-setup" class="stack-md">
+                <div class="field">
+                    <label class="field-label" for="setup-key">Setup Key</label>
+                    <input
+                        id="setup-key"
+                        type="text"
+                        class="input input-mono"
+                        placeholder="e.g. A1B2C3D4E5F6"
+                        autocomplete="off"
+                        required
+                    >
+                </div>
+
+                <label class="checkbox-row">
+                    <input id="setup-enable-password" type="checkbox" checked>
+                    <span>Protect panel with a password (recommended for VPS / remote access)</span>
+                </label>
+
+                <div id="setup-password-fields" class="stack-sm">
+                    <div class="field">
+                        <label class="field-label" for="setup-password">Password</label>
+                        <input
+                            id="setup-password"
+                            type="password"
+                            class="input"
+                            placeholder="Minimum 8 characters"
+                            autocomplete="new-password"
+                            minlength="8"
+                            data-secret-toggle
+                            required
+                        >
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="setup-password-confirm">Confirm Password</label>
+                        <input
+                            id="setup-password-confirm"
+                            type="password"
+                            class="input"
+                            placeholder="Re-enter password"
+                            autocomplete="new-password"
+                            minlength="8"
+                            data-secret-toggle
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div id="setup-no-pass-warning" class="notice notice-warning hidden">
+                    Without a password, anyone who can reach this host and port will have full access to your tokens and controls.
+                </div>
+
+                <div id="setup-error" class="form-error hidden"></div>
+
+                <button type="submit" id="btn-setup-submit" class="btn btn-primary btn-full">
+                    Complete Setup
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <main id="view-login" class="auth-shell hidden">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="3" y="13" width="4.5" height="8" rx="1.5" fill="currentColor" opacity="0.45" />
+                    <rect x="9.75" y="8" width="4.5" height="13" rx="1.5" fill="currentColor" opacity="0.72" />
+                    <rect x="16.5" y="3" width="4.5" height="18" rx="1.5" fill="currentColor" />
+                </svg>
+                <span class="brand-name">Discord Level Grinder</span>
+            </div>
+
+            <h1 class="auth-title">Log in to Panel</h1>
+            <p class="auth-subtitle">
+                Enter your panel password to manage accounts, configuration, and runtime controls.
+            </p>
+
+            <form id="form-login" class="stack-md">
+                <div class="field">
+                    <label class="field-label" for="login-password">Password</label>
+                    <input
+                        id="login-password"
+                        type="password"
+                        class="input"
+                        placeholder="Enter password"
+                        autocomplete="current-password"
+                        data-secret-toggle
+                        required
+                    >
+                </div>
+
+                <div id="login-error" class="form-error hidden"></div>
+
+                <button type="submit" id="btn-login-submit" class="btn btn-primary btn-full">
+                    Sign In
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <div id="view-app" class="app-shell hidden">
+        <header class="site-header">
+            <div class="header-top">
+                <div class="header-left">
+                    <div class="header-brand">
+                        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <rect x="3" y="13" width="4.5" height="8" rx="1.5" fill="currentColor" opacity="0.45" />
+                            <rect x="9.75" y="8" width="4.5" height="13" rx="1.5" fill="currentColor" opacity="0.72" />
+                            <rect x="16.5" y="3" width="4.5" height="18" rx="1.5" fill="currentColor" />
+                        </svg>
+                        <span class="brand-title">Discord Level Grinder</span>
+                    </div>
+                    <span class="header-divider" aria-hidden="true">/</span>
+                    <div id="header-engine-pill" class="status-pill status-idle">
+                        <span class="status-dot"></span>
+                        <span id="header-engine-text">Stopped</span>
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <div id="header-network-pill" class="status-pill status-online" title="Discord Gateway Reachability">
+                        <span class="status-dot"></span>
+                        <span id="header-network-text">Online</span>
+                    </div>
+                    <div class="theme-switcher" role="group" aria-label="Color theme">
+                        <span class="theme-thumb" aria-hidden="true"></span>
+                        <button type="button" class="theme-btn" data-theme-choice="system" title="System theme" aria-label="System theme" aria-pressed="false">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="2" y="3" width="20" height="14" rx="2" />
+                                <path d="M8 21h8M12 17v4" />
+                            </svg>
+                        </button>
+                        <button type="button" class="theme-btn" data-theme-choice="light" title="Light theme" aria-label="Light theme" aria-pressed="false">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4" />
+                                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                            </svg>
+                        </button>
+                        <button type="button" class="theme-btn" data-theme-choice="dark" title="Dark theme" aria-label="Dark theme" aria-pressed="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <button id="btn-logout" type="button" class="btn btn-secondary btn-sm hidden">
+                        Log Out
+                    </button>
+                </div>
+            </div>
+
+            <nav class="tab-nav" aria-label="Panel sections">
+                <div class="tab-nav-inner">
+                    <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
+                    <button type="button" class="tab-btn" data-tab="accounts">
+                        Accounts
+                        <span id="tab-accounts-count" class="tab-badge">0</span>
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="configuration">Configuration</button>
+                    <button type="button" class="tab-btn" data-tab="settings">Settings</button>
+                    <span id="tab-indicator" class="tab-indicator" aria-hidden="true"></span>
+                </div>
+            </nav>
+        </header>
+
+        <main class="main-container">
+            <section id="tab-overview" class="tab-panel">
+                <div class="section-header">
+                    <div>
+                        <h1 class="page-title">Overview</h1>
+                        <p class="page-subtitle">Control automated message execution and inspect cumulative runtime statistics.</p>
+                    </div>
+                    <div class="control-group" id="engine-controls">
+                        <button type="button" id="btn-start" class="btn btn-primary">Start</button>
+                        <button type="button" id="btn-pause" class="btn btn-secondary hidden">Pause</button>
+                        <button type="button" id="btn-resume" class="btn btn-primary hidden">Resume</button>
+                        <button type="button" id="btn-stop" class="btn btn-danger hidden">Stop</button>
+                    </div>
+                </div>
+
+                <div id="overview-invalid-banner" class="notice notice-danger hidden">
+                    <div class="notice-content">
+                        <strong>Invalid tokens detected</strong>
+                        <span id="overview-invalid-text"></span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-goto-accounts">Review Accounts</button>
+                </div>
+
+                <div id="overview-setup-hint" class="notice notice-info hidden">
+                    <div class="notice-content">
+                        <strong>Setup required before starting</strong>
+                        <span id="overview-setup-hint-text"></span>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Active Accounts</div>
+                        <div class="stat-value mono" id="stat-active-accounts">0 / 0</div>
+                        <div class="stat-meta" id="stat-accounts-meta">Connected &amp; sending</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Messages Sent</div>
+                        <div class="stat-value mono" id="stat-messages-sent">0</div>
+                        <div class="stat-meta">Cumulative total</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Working Time</div>
+                        <div class="stat-value mono" id="stat-working-time">0s</div>
+                        <div class="stat-meta">Cumulative active duration</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Memory (RSS)</div>
+                        <div class="stat-value mono" id="stat-memory">0 MB</div>
+                        <div class="stat-meta">Node.js process usage</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Network Status</div>
+                        <div class="stat-value" id="stat-network">
+                            <span class="inline-status">
+                                <span id="stat-network-dot" class="status-dot dot-green"></span>
+                                <span id="stat-network-text">Online</span>
+                            </span>
+                        </div>
+                        <div class="stat-meta">Discord API reachability</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Target Channels</div>
+                        <div class="stat-value mono" id="stat-channels">0</div>
+                        <div class="stat-meta" id="stat-interval-meta">Interval: 60s</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Invalid Tokens</div>
+                        <div class="stat-value mono" id="stat-invalid-tokens">0</div>
+                        <div class="stat-meta">Requires replacement</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Replaced Tokens</div>
+                        <div class="stat-value mono" id="stat-replaced-tokens">0</div>
+                        <div class="stat-meta">Recovered accounts</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-label">Rate Limits</div>
+                        <div class="stat-value mono" id="stat-rate-limits">0</div>
+                        <div class="stat-meta">HTTP 429 encounters</div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-accounts" class="tab-panel hidden">
+                <div class="section-header">
+                    <div>
+                        <h1 class="page-title">Accounts</h1>
+                        <p class="page-subtitle">Add, replace, or remove Discord account tokens. Changes apply immediately.</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Add Token</h2>
+                            <p class="card-description">Supports standalone tokens or <code class="inline-code">mail:pass:token</code> lines (only tokens are saved).</p>
+                        </div>
+                        <div class="mode-switch" role="tablist" aria-label="Token entry mode">
+                            <span id="mode-thumb" class="mode-thumb" aria-hidden="true"></span>
+                            <button type="button" id="btn-mode-single" class="mode-btn active" role="tab" aria-selected="true">Single</button>
+                            <button type="button" id="btn-mode-bulk" class="mode-btn" role="tab" aria-selected="false">Bulk</button>
+                        </div>
+                    </div>
+                    <form id="form-add-token" class="inline-form">
+                        <input
+                            id="input-new-token"
+                            type="password"
+                            class="input input-mono"
+                            placeholder="Paste token or mail:pass:token"
+                            autocomplete="off"
+                            data-secret-toggle
+                            required
+                        >
+                        <button type="submit" class="btn btn-primary" id="btn-add-token">Add Token</button>
+                    </form>
+
+                    <form id="form-bulk-token" class="stack-sm hidden">
+                        <textarea
+                            id="input-bulk-tokens"
+                            class="input input-mono textarea-bulk"
+                            rows="5"
+                            placeholder="Paste one token or mail:pass:token per line&#10;Example: user@mail.com:password:MTIz...Abc.Xyz"
+                        ></textarea>
+                        <input id="input-bulk-file" type="file" accept=".txt,text/plain" class="hidden">
+                        <div class="bulk-toolbar">
+                            <span id="bulk-preview-count" class="muted-text mono">0 tokens detected</span>
+                            <div class="bulk-actions">
+                                <button type="button" id="btn-import-txt" class="btn btn-secondary btn-sm">Import .txt</button>
+                                <button type="button" id="btn-clear-bulk" class="btn btn-secondary btn-sm hidden">Clear</button>
+                                <button type="submit" id="btn-add-bulk" class="btn btn-primary btn-sm" disabled>Add Tokens</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <div id="bulk-import-report" class="bulk-report hidden" role="status" aria-live="polite">
+                        <div class="bulk-report-header">
+                            <div class="bulk-report-title">
+                                <strong>Import Report</strong>
+                                <span id="bulk-report-total" class="muted-text mono"></span>
+                            </div>
+                            <button type="button" id="btn-close-bulk-report" class="icon-btn" aria-label="Dismiss report">&times;</button>
+                        </div>
+                        <div class="bulk-report-metrics">
+                            <span class="status-pill status-active">
+                                <span class="status-dot"></span>
+                                <span id="bulk-report-added">Added: 0</span>
+                            </span>
+                            <span class="status-pill status-paused">
+                                <span class="status-dot"></span>
+                                <span id="bulk-report-duplicates">Duplicates: 0</span>
+                            </span>
+                            <span class="status-pill status-invalid">
+                                <span class="status-dot"></span>
+                                <span id="bulk-report-invalid">Invalid: 0</span>
+                            </span>
+                        </div>
+                        <ul id="bulk-report-errors" class="bulk-report-errors hidden"></ul>
+                    </div>
+                </div>
+
+                <div class="card card-flush">
+                    <div class="table-header-bar">
+                        <div class="table-header-main">
+                            <h2 class="card-title">Configured Accounts</h2>
+                            <span class="muted-text mono" id="accounts-summary">0 total</span>
+                        </div>
+                        <div class="table-search-wrap">
+                            <svg class="table-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <path d="m21 21-4.3-4.3"></path>
+                            </svg>
+                            <input
+                                type="search"
+                                id="input-account-search"
+                                class="input table-search-input"
+                                placeholder="Search name, #id, status, channel..."
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-label="Search configured accounts"
+                            >
+                            <button
+                                type="button"
+                                id="btn-clear-account-search"
+                                class="icon-btn table-search-clear hidden"
+                                aria-label="Clear search"
+                                title="Clear search"
+                            >
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M18 6 6 18"></path>
+                                    <path d="m6 6 12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Account</th>
+                                    <th>Token</th>
+                                    <th>Status</th>
+                                    <th>Messages</th>
+                                    <th>Last Channel</th>
+                                    <th>Last Activity</th>
+                                    <th class="text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="accounts-tbody">
+                                <tr class="empty-row">
+                                    <td colspan="8" class="empty-cell">No accounts configured yet. Add a token above to begin.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-configuration" class="tab-panel hidden">
+                <div class="section-header">
+                    <div>
+                        <h1 class="page-title">Configuration</h1>
+                        <p class="page-subtitle">Manage message timing and target channels. Updates apply live without restarting clients.</p>
+                    </div>
+                </div>
+
+                <div class="two-col-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Message Interval</h2>
+                                <p class="card-description">Time in seconds between automated messages per active account.</p>
+                            </div>
+                        </div>
+                        <form id="form-interval" class="stack-md">
+                            <div class="field">
+                                <label class="field-label" for="input-interval">Interval (seconds)</label>
+                                <div class="inline-form inline-form-compact">
+                                    <input
+                                        id="input-interval"
+                                        type="number"
+                                        class="input input-mono"
+                                        min="1"
+                                        step="any"
+                                        required
+                                    >
+                                    <button type="submit" class="btn btn-primary" id="btn-save-interval">Save</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Target Channels</h2>
+                                <p class="card-description">Accounts randomly choose from these Discord channel IDs when sending messages.</p>
+                            </div>
+                        </div>
+
+                        <form id="form-add-channel" class="inline-form mb-md">
+                            <input
+                                id="input-new-channel"
+                                type="text"
+                                class="input input-mono"
+                                placeholder="Enter numeric Discord channel ID"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                required
+                            >
+                            <button type="submit" class="btn btn-primary" id="btn-add-channel">Add Channel</button>
+                        </form>
+
+                        <div id="channels-list" class="channels-list">
+                            <div class="empty-state">No channels configured yet.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-settings" class="tab-panel hidden">
+                <div class="section-header">
+                    <div>
+                        <h1 class="page-title">Settings</h1>
+                        <p class="page-subtitle">Manage web panel password protection and network port configuration.</p>
+                    </div>
+                </div>
+
+                <div class="two-col-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Panel Password</h2>
+                                <p class="card-description">Recommended when hosting on a VPS or exposing the panel port remotely.</p>
+                            </div>
+                            <span id="settings-password-badge" class="status-pill status-idle">
+                                <span class="status-dot"></span>
+                                <span id="settings-password-badge-text">Disabled</span>
+                            </span>
+                        </div>
+
+                        <form id="form-password" class="stack-md">
+                            <div id="field-current-password" class="field hidden">
+                                <label class="field-label" for="input-current-password">Current Password</label>
+                                <input
+                                    id="input-current-password"
+                                    type="password"
+                                    class="input"
+                                    autocomplete="current-password"
+                                    placeholder="Enter current password"
+                                    data-secret-toggle
+                                >
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="input-new-password" id="label-new-password">New Password</label>
+                                <input
+                                    id="input-new-password"
+                                    type="password"
+                                    class="input"
+                                    autocomplete="new-password"
+                                    placeholder="Minimum 8 characters"
+                                    minlength="8"
+                                    data-secret-toggle
+                                >
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="input-confirm-password">Confirm New Password</label>
+                                <input
+                                    id="input-confirm-password"
+                                    type="password"
+                                    class="input"
+                                    autocomplete="new-password"
+                                    placeholder="Re-enter new password"
+                                    minlength="8"
+                                    data-secret-toggle
+                                >
+                            </div>
+
+                            <div id="password-error" class="form-error hidden"></div>
+
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary" id="btn-save-password">
+                                    Enable Password
+                                </button>
+                                <button type="button" class="btn btn-danger hidden" id="btn-disable-password">
+                                    Disable Password
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Web Server Port</h2>
+                                <p class="card-description">Configure the HTTP listening port for this panel.</p>
+                            </div>
+                        </div>
+
+                        <div id="port-restart-notice" class="notice notice-warning mb-md hidden">
+                            <span id="port-restart-text"></span>
+                        </div>
+
+                        <form id="form-port" class="stack-md">
+                            <div class="field">
+                                <label class="field-label" for="input-port">Port (1–65535)</label>
+                                <div class="inline-form inline-form-compact">
+                                    <input
+                                        id="input-port"
+                                        type="number"
+                                        class="input input-mono"
+                                        min="1"
+                                        max="65535"
+                                        step="1"
+                                        required
+                                    >
+                                    <button type="submit" class="btn btn-primary" id="btn-save-port">Save Port</button>
+                                </div>
+                                <span class="field-hint mono" id="port-effective-hint">Currently listening on port 3000</span>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="modal-replace" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-replace-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modal-replace-title" class="card-title">Replace Token</h2>
+                <button type="button" class="icon-btn" id="btn-close-replace-modal" aria-label="Close">&times;</button>
+            </div>
+            <p class="card-description mb-md" id="modal-replace-subtitle">
+                Enter a new Discord token for this account slot.
+            </p>
+            <form id="form-replace-token" class="stack-md">
+                <div class="field">
+                    <label class="field-label" for="input-replace-token">New Discord Token</label>
+                    <input
+                        id="input-replace-token"
+                        type="password"
+                        class="input input-mono"
+                        placeholder="Paste token or mail:pass:token"
+                        autocomplete="off"
+                        data-secret-toggle
+                        required
+                    >
+                </div>
+                <div id="replace-error" class="form-error hidden"></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-replace">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-confirm-replace">Save &amp; Apply</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modal-confirm-title" class="card-title">Confirm Action</h2>
+                <button type="button" class="icon-btn" id="btn-close-confirm-modal" aria-label="Close">&times;</button>
+            </div>
+            <p class="card-description mb-md" id="modal-confirm-message"></p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" id="btn-cancel-confirm">Cancel</button>
+                <button type="button" class="btn btn-danger" id="btn-accept-confirm">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>

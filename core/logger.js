@@ -2,23 +2,31 @@
 
 const fs = require('fs');
 const path = require('path');
-const terminal = require('./terminal');
-const { COLORS } = require('./terminal');
 
 const LOG_LEVELS = {
-    SUCCESS: { label: 'SUCCESS', color: COLORS.success, priority: 0 },
-    ERROR: { label: 'ERROR', color: COLORS.error, priority: 1 },
-    WARNING: { label: 'WARNING', color: COLORS.warning, priority: 2 },
-    INFO: { label: 'INFO', color: COLORS.info, priority: 3 },
-    COMMAND: { label: 'COMMAND', color: COLORS.command, priority: 4 },
-    DEBUG: { label: 'DEBUG', color: COLORS.debug, priority: 5 },
+    SUCCESS: 'SUCCESS',
+    ERROR: 'ERROR',
+    WARNING: 'WARNING',
+    INFO: 'INFO',
+    DEBUG: 'DEBUG',
+    PANEL: 'PANEL',
+};
+
+const TERMINAL_COLORS = {
+    reset: '\x1b[0m',
+    dim: '\x1b[2m',
+    INFO: '\x1b[36m',
+    SUCCESS: '\x1b[32m',
+    WARNING: '\x1b[33m',
+    ERROR: '\x1b[31m',
+    PANEL: '\x1b[35m',
 };
 
 class Logger {
     constructor() {
-        this._buffer = [];
-        this._maxBufferSize = 1000;
-        this._logDir = path.join(process.cwd(), 'logs');
+        this._logDir = process.env.LOG_DIR
+            ? path.resolve(process.env.LOG_DIR)
+            : path.join(__dirname, '..', 'logs');
         this._logStream = null;
         this._currentLogDate = null;
         this._fileLoggingEnabled = true;
@@ -72,64 +80,54 @@ class Logger {
         return `${h}:${m}:${s}`;
     }
 
-    _stripAnsi(str) {
-        // eslint-disable-next-line no-control-regex
-        return str.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
-    }
-
-    _log(level, message, id) {
-        const levelDef = LOG_LEVELS[level] || LOG_LEVELS.INFO;
+    _writeToFile(level, message, id) {
+        const label = LOG_LEVELS[level] || LOG_LEVELS.INFO;
         const ts = this._timestamp();
-
-        const idPart = id !== undefined ? ` ${COLORS.dimmed}[${id}]` : '';
-        const formatted = `${COLORS.timestamp}${ts} ${levelDef.color}[${levelDef.label}]${idPart} ${COLORS.white}${message}${COLORS.reset}`;
-
-        this._buffer.push(formatted);
-        if (this._buffer.length > this._maxBufferSize) {
-            this._buffer.shift();
-        }
-
-        terminal.writeLog(formatted);
+        const idPart = id !== undefined ? ` [${id}]` : '';
+        const plainLine = `${ts} [${label}]${idPart} ${message}\n`;
 
         const stream = this._getLogStream();
         if (stream) {
-            const idPartPlain = id !== undefined ? ` [${id}]` : '';
-            const plainLine = `${ts} [${levelDef.label}]${idPartPlain} ${message}\n`;
             stream.write(plainLine);
         }
     }
 
+    panel(message, level = 'INFO') {
+        const label = LOG_LEVELS[level] || LOG_LEVELS.INFO;
+        const ts = this._timestamp();
+
+        this._writeToFile(label, message);
+
+        const useColor = Boolean(process.stdout.isTTY);
+        const line = useColor
+            ? `${TERMINAL_COLORS.dim}${ts}${TERMINAL_COLORS.reset} ${TERMINAL_COLORS[label] || TERMINAL_COLORS.INFO}[${label}]${TERMINAL_COLORS.reset} ${message}`
+            : `${ts} [${label}] ${message}`;
+
+        if (label === 'ERROR') {
+            console.error(line);
+        } else {
+            console.log(line);
+        }
+    }
+
     success(message, id) {
-        this._log('SUCCESS', message, id);
+        this._writeToFile('SUCCESS', message, id);
     }
 
     error(message, id) {
-        this._log('ERROR', message, id);
+        this._writeToFile('ERROR', message, id);
     }
 
     warning(message, id) {
-        this._log('WARNING', message, id);
+        this._writeToFile('WARNING', message, id);
     }
 
     info(message, id) {
-        this._log('INFO', message, id);
-    }
-
-    command(message, id) {
-        this._log('COMMAND', message, id);
+        this._writeToFile('INFO', message, id);
     }
 
     debug(message, id) {
-        this._log('DEBUG', message, id);
-    }
-
-    getBuffer(n) {
-        if (n === undefined) return [...this._buffer];
-        return this._buffer.slice(-n);
-    }
-
-    clearBuffer() {
-        this._buffer.length = 0;
+        this._writeToFile('DEBUG', message, id);
     }
 
     close() {

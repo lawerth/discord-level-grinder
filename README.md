@@ -1,23 +1,23 @@
 # 💬 Discord Level Grinder
 
-A multi-token, fully customizable Discord selfbot script to help you level up automatically by sending scheduled messages.
-
-> ⚠️ **For educational purposes only. Misuse may violate Discord’s Terms of Service. Use responsibly.**
+A multi-token Discord selfbot automation tool managed through a local web panel with persistent SQLite storage.
 
 ---
 
 ## 🔧 Features
 
-* ✅ Multi-token support (each token runs as a separate selfbot)
-* 📩 Sends random sentences from a separate `sentences.json` file at fixed intervals
-* ⏸ Pause/resume functionality via admin commands
-* 📊 Token-specific stats (sent message count, last channel used, last message time)
-* 🧠 Individual state handling per token
-* ⚙️ Rate-limited sending queue per client to avoid hitting Discord limits
+* 🌐 **Built-in Web Panel** — Manage accounts, channels, message interval, and runtime controls from your browser
+* 🔐 **Optional Panel Authentication** — First-time Setup Key protection and optional password login (safe for both localhost and VPS/VDS hosting)
+* 🗄️ **Local SQLite Database** — Stores tokens, channels, settings, and cumulative statistics in `data/grinder.db` with no manual JSON/TXT editing required
+* 📊 **Real-Time & Cumulative Stats** — Live SSE updates for active accounts, total messages sent, working time, memory usage, network status, rate limits, and per-account stats
+* ⚡ **Live Configuration Updates** — Add/remove channels, change intervals, or add/replace/remove tokens without restarting the server
+* 🧠 **Dynamic Sentence Generator** — Generates varied themed messages with grammar-aware templates and natural formatting
+* ⚙️ **Per-Account Safeguards** — Rate-limited send queue, cache sweeping, custom status preservation, and automatic network outage detection
+* 📝 **Silent Background Logging** — Runtime events are written to daily files in `logs/YYYY-MM-DD.log` while keeping terminal output clean
 
 ---
 
-## 📦 Installation
+## 📦 Installation & Quick Start
 
 ```bash
 git clone https://github.com/lawerth/discord-level-grinder.git
@@ -26,58 +26,22 @@ npm install
 npm start
 ```
 
----
-
-## ⚙️ Configuration
-
-1. Create a `tokens.txt` file in the `settings/` directory and add your user tokens (one per line). You can optionally add account names/comments after a `#` character:
-
-```text
-token1
-token2
-token3
-```
-
-2. Edit `settings/config.json`:
-
-```json
-{
-  "channels": [
-    "channel_id_1",
-    "channel_id_2",
-    "channel_id_3"
-  ],
-  "interval": 60,
-  "commands": {
-    "enabled": true,
-    "prefix": "!",
-    "adminID": "your_discord_id"
-  }
-}
-```
-
-### Configuration Options
-
-| Key                  | Type    | Required | Description                                     |
-| -------------------- | ------- | -------- | ----------------------------------------------- |
-| `channels`           | array   | ✅       | List of channel IDs for random message sending  |
-| `interval`           | number  | ✅       | Interval in seconds between random messages     |
-| `commands.enabled`   | boolean | ✅       | Enable or disable admin commands                |
-| `commands.prefix`    | string  | ✅*      | Command prefix (e.g. `"!"`)                     |
-| `commands.adminID`   | string  | ✅*      | Discord user ID allowed to run commands         |
-
-> *\* Required only when `commands.enabled` is `true`.*
+1. Start the application with `npm start`.
+2. Check the terminal for the panel URL (default `http://localhost:3000`) and your one-time **First-time Setup Key**.
+3. Open the web panel in your browser, enter the **Setup Key**, and optionally create a panel password.
+4. Add your Discord user token(s) in **Accounts**, add target channel ID(s) and set the interval in **Configuration**, then click **Start** on **Overview**.
 
 ---
 
-## 💡 Available Commands
+## ⚙️ Runtime Options & Recovery
 
-Only the configured admin (via `adminID`) can use these commands by sending messages starting with the defined `prefix`:
+| Option / Command | Description |
+| ---------------- | ----------- |
+| `PORT` env var | Override the listening HTTP port for the current run (default `3000`) |
+| `HOST` env var | Override the bind address (default `0.0.0.0`) |
+| `npm run reset-password` | Clear the panel password and re-enable first-time Setup Key initialization |
 
-| Command   | Description                                                  |
-| --------- | ------------------------------------------------------------ |
-| `!pause`  | Pause all automated messaging for all tokens                 |
-| `!resume` | Resume messaging                                             |
+You can also change the listening port and enable, update, or disable password protection anytime from the **Settings** tab in the web panel.
 
 ---
 

@@ -1,7 +1,5 @@
 const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-// ─── Word Banks ───────────────────────────────────────────────
-
 const subjects = [
     { text: "The squad", isPlural: false },
     { text: "That weird cat", isPlural: false },
@@ -189,8 +187,6 @@ const objects = [
     { noun: "endpoint", allowIndefinite: true },
 ];
 
-// ─── Static Quote Pools ───────────────────────────────────────
-
 const casualQuotes = [
     "anyone down for some games later?",
     "brb grabbing a quick drink",
@@ -357,8 +353,6 @@ const philosophicalQuotes = [
     "Quality is not an act, it is a habit.",
 ];
 
-// ─── Grammar Helpers ──────────────────────────────────────────
-
 const getArticleForWord = (word) => {
     const firstChar = word.trim().toLowerCase()[0];
     return ["a", "e", "i", "o", "u"].includes(firstChar) ? "an" : "a";
@@ -384,67 +378,51 @@ const formatObjectPhrase = (obj, adj, mode = "random") => {
     return `the ${adj} ${obj.noun}`;
 };
 
-// ─── Sentence Templates (12) ─────────────────────────────────
-
 const sentenceTemplates = [
-    // 1. Classic Action
     ({ sub, adv, verb, adj, obj }) =>
         `${sub.text} ${adv} ${verb.past} ${formatObjectPhrase(obj, adj)}.`,
 
-    // 2. Continuous / Current Activity
     ({ sub, adv, verb, adj, obj }) => {
         const be = sub.isPlural ? "are" : "is";
         return `${sub.text} ${be} currently ${adv} ${verb.continuous} ${formatObjectPhrase(obj, adj)}.`;
     },
 
-    // 3. Curious / Did Question
     ({ sub, adv, verb, adj, obj }) =>
         `Did ${sub.text} just ${adv} ${verb.base} ${formatObjectPhrase(obj, adj)}?`,
 
-    // 4. Why Inquiry
     ({ sub, verb, adj, obj }) => {
         const be = sub.isPlural ? "are" : "is";
         return `Why ${be} ${sub.text} ${verb.continuous} ${formatObjectPhrase(obj, adj)} right now?`;
     },
 
-    // 5. Hypothetical Commentary
     ({ sub, adv, verb, adj, obj }) =>
         `Imagine if ${sub.text} ${adv} ${verb.past} ${formatObjectPhrase(obj, adj)}.`,
 
-    // 6. Attempt & Outcome
     ({ sub, verb, adj, obj }) =>
         `${sub.text} tried to ${verb.base} ${formatObjectPhrase(obj, adj)}, but it failed.`,
 
-    // 7. Discovery / Rumor
     ({ sub, adv, verb, adj, obj }) =>
         `I heard that ${sub.text} ${adv} ${verb.past} ${formatObjectPhrase(obj, adj)}.`,
 
-    // 8. Warning / Caution
     ({ sub, adv, verb, adj, obj }) =>
         `Watch out, ${sub.text} might ${adv} ${verb.base} ${formatObjectPhrase(obj, adj)}.`,
 
-    // 9. Status Confirmation
     ({ sub, adv, verb, adj, obj }) =>
         `${sub.text} just confirmed that ${formatObjectPhrase(obj, adj, "definite")} was ${adv} ${verb.past}.`,
 
-    // 10. Habitual Situation
     ({ sub, adv, verb, adj, obj }) => {
         const verbForm = sub.isPlural ? verb.presentPlural : verb.present;
         return `Whenever ${sub.text} ${adv} ${verbForm} ${formatObjectPhrase(obj, adj)}, chaos ensues.`;
     },
 
-    // 11. Recent Accomplishment
     ({ sub, adv, verb, adj, obj }) => {
         const have = sub.isPlural ? "have" : "has";
         return `${sub.text} ${have} ${adv} ${verb.past} ${formatObjectPhrase(obj, adj)} today.`;
     },
 
-    // 12. Cause & Effect
     ({ sub, adv, verb, adj, obj }) =>
         `Nobody expected ${sub.text} to ${adv} ${verb.base} ${formatObjectPhrase(obj, adj)}.`,
 ];
-
-// ─── Human Touch Post-Processing ─────────────────────────────
 
 const SLANG_SUFFIXES = [
     " lol", " lmao", " gg", " xd", " tbh",
@@ -459,17 +437,14 @@ const applyHumanTouch = (sentence) => {
 
     const isQuestion = result.endsWith("?");
 
-    // Strip trailing period for punctuation freedom
     if (result.endsWith(".")) {
         result = result.slice(0, -1);
     }
 
-    // 1. Casual Lowercase (~35% chance)
     if (Math.random() < 0.35) {
         result = result[0].toLowerCase() + result.slice(1);
     }
 
-    // 2. Casual Suffix / Emoji (~35% chance)
     if (Math.random() < 0.35) {
         const suffix = pickRandom(SLANG_SUFFIXES);
         if (isQuestion) {
@@ -477,23 +452,17 @@ const applyHumanTouch = (sentence) => {
         } else {
             result = `${result}${suffix}`;
         }
-    } else {
-        // Natural punctuation
-        if (!isQuestion) {
-            const punctRoll = Math.random();
-            if (punctRoll < 0.45) {
-                result = `${result}.`;
-            } else if (punctRoll < 0.55) {
-                result = `${result}!`;
-            }
-            // 45% chance: leave without trailing period (natural Discord chat style)
+    } else if (!isQuestion) {
+        const punctRoll = Math.random();
+        if (punctRoll < 0.45) {
+            result = `${result}.`;
+        } else if (punctRoll < 0.55) {
+            result = `${result}!`;
         }
     }
 
     return result;
 };
-
-// ─── Main Generator ──────────────────────────────────────────
 
 const generateThemedQuote = (theme = "any") => {
     let chosenTheme = theme;

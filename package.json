@@ -6,11 +6,12 @@
   "author": "lawerth",
   "license": "MIT",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "reset-password": "node index.js --reset-password"
   },
   "dependencies": {
-    "blessed": "^0.1.81",
-    "blessed-contrib": "^4.11.0",
-    "discord.js-selfbot-v13": "^3.6.1"
+    "discord.js-selfbot-v13": "^3.6.1",
+    "express": "^4.22.3",
+    "sql.js": "^1.13.0"
   }
 }

@@ -13,14 +13,17 @@ class NetworkMonitor extends EventEmitter {
         this._probeIntervalMs = 10_000;
         this._healthIntervalMs = 60_000;
         this._probeTimeoutMs = 5_000;
+        this._running = false;
     }
 
     start() {
-        if (this._probeInterval) return;
+        if (this._running) return;
+        this._running = true;
         this._scheduleProbe();
     }
 
     stop() {
+        this._running = false;
         if (this._probeInterval) {
             clearTimeout(this._probeInterval);
             this._probeInterval = null;
@@ -98,6 +101,7 @@ class NetworkMonitor extends EventEmitter {
     }
 
     _scheduleProbe() {
+        if (!this._running) return;
         if (this._probeInterval) {
             clearTimeout(this._probeInterval);
         }
@@ -105,13 +109,16 @@ class NetworkMonitor extends EventEmitter {
         const interval = this._online ? this._healthIntervalMs : this._probeIntervalMs;
 
         this._probeInterval = setTimeout(() => {
+            if (!this._running) return;
             this._probe().then(reachable => {
+                if (!this._running) return;
                 if (reachable) {
                     this._goOnline();
                 } else if (this._online) {
                     this._goOffline();
+                } else {
+                    this._scheduleProbe();
                 }
-                this._scheduleProbe();
             });
         }, interval);
 
