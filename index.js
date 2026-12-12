@@ -1,6 +1,41 @@
 'use strict';
 
+const fs = require('fs');
 const os = require('os');
+const path = require('path');
+
+function loadDotEnv(envPath) {
+    if (!envPath || !fs.existsSync(envPath)) return;
+    const raw = fs.readFileSync(envPath, 'utf8').replace(/^\uFEFF/, '');
+    for (const rawLine of raw.split(/\r?\n/)) {
+        const trimmed = rawLine.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const line = trimmed.startsWith('export ') ? trimmed.slice(7).trim() : trimmed;
+        const eqIndex = line.indexOf('=');
+        if (eqIndex <= 0) continue;
+
+        const key = line.slice(0, eqIndex).trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined) continue;
+
+        let val = line.slice(eqIndex + 1).trim();
+        const isQuoted =
+            (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+            (val.startsWith("'") && val.endsWith("'") && val.length >= 2);
+        if (isQuoted) {
+            val = val.slice(1, -1);
+        } else {
+            const commentIdx = val.search(/\s+#/);
+            if (commentIdx !== -1) val = val.slice(0, commentIdx).trim();
+        }
+        process.env[key] = val;
+    }
+}
+
+loadDotEnv(path.join(process.cwd(), '.env'));
+if (path.resolve(process.cwd()) !== path.resolve(__dirname)) {
+    loadDotEnv(path.join(__dirname, '.env'));
+}
+
 const db = require('./core/db');
 const auth = require('./core/auth');
 const botManager = require('./core/botManager');
@@ -96,7 +131,14 @@ async function main() {
 }
 
 main().catch((err) => {
-    Logger.panel(`Fatal startup error: ${err.message}`, 'ERROR');
+    if (err && err.code === 'EADDRINUSE') {
+        Logger.panel(
+            `Port ${err.port || ''} is already in use. Set PORT=<port> in .env or switch the port in Settings.`,
+            'ERROR',
+        );
+    } else {
+        Logger.panel(`Fatal startup error: ${err.message}`, 'ERROR');
+    }
     Logger.close();
     process.exit(1);
 });

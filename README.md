@@ -37,8 +37,8 @@ npm start
 
 | Option / Command | Description |
 | ---------------- | ----------- |
-| `PORT` env var | Override the listening HTTP port for the current run (default `3000`) |
-| `HOST` env var | Override the bind address (default `0.0.0.0`) |
+| `PORT` env var / `.env` | Override the listening HTTP port for the current run (default `3000`) |
+| `HOST` env var / `.env` | Override the bind address (default `0.0.0.0`) |
 | `npm run reset-password` | Clear the panel password and re-enable first-time Setup Key initialization |
 
 You can also change the listening port and enable, update, or disable password protection anytime from the **Settings** tab in the web panel.

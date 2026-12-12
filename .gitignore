@@ -1,3 +1,6 @@
 node_modules/
 data/
 logs/
+.env
+.env.*
+!.env.example
