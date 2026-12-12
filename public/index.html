@@ -385,7 +385,7 @@
                     </div>
                 </div>
 
-                <div class="card card-flush">
+                <div id="accounts-card" class="card card-flush">
                     <div class="table-header-bar">
                         <div class="table-header-main">
                             <h2 class="card-title">Configured Accounts</h2>
@@ -439,6 +439,37 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                    <div id="accounts-pagination-bar" class="table-footer-bar hidden">
+                        <div class="table-footer-left">
+                            <span id="accounts-range-summary" class="muted-text mono">Showing 0–0 of 0</span>
+                            <div class="page-size-control" role="group" aria-label="Rows per page">
+                                <span class="muted-text">Rows</span>
+                                <div class="page-size-switch">
+                                    <span id="page-size-thumb" class="page-size-thumb" aria-hidden="true"></span>
+                                    <button type="button" class="page-size-btn" data-page-size="10" aria-pressed="false">10</button>
+                                    <button type="button" class="page-size-btn active" data-page-size="20" aria-pressed="true">20</button>
+                                    <button type="button" class="page-size-btn" data-page-size="50" aria-pressed="false">50</button>
+                                    <button type="button" class="page-size-btn" data-page-size="100" aria-pressed="false">100</button>
+                                </div>
+                            </div>
+                        </div>
+                        <nav class="pagination-controls" aria-label="Accounts pagination">
+                            <button type="button" id="btn-page-prev" class="btn btn-secondary btn-xs pagination-nav-btn" aria-label="Previous page">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m15 18-6-6 6-6"></path>
+                                </svg>
+                                <span>Prev</span>
+                            </button>
+                            <div id="accounts-pagination-pages" class="pagination-pages"></div>
+                            <span id="accounts-page-compact" class="muted-text mono pagination-compact-label">Page 1 of 1</span>
+                            <button type="button" id="btn-page-next" class="btn btn-secondary btn-xs pagination-nav-btn" aria-label="Next page">
+                                <span>Next</span>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 18 6-6-6-6"></path>
+                                </svg>
+                            </button>
+                        </nav>
                     </div>
                 </div>
             </section>

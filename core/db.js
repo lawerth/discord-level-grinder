@@ -149,6 +149,7 @@ class DatabaseManager {
 
         this._initialized = true;
         this._createSchema();
+        this._compactTokenIds();
         this._seedDefaults();
         this._persist();
     }
@@ -454,6 +455,84 @@ class DatabaseManager {
         return row ? mapTokenRow(row) : null;
     }
 
+    _syncTokenSequence() {
+        const hasSeq = this._queryOne(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'",
+        );
+        if (!hasSeq) return;
+
+        const maxRow = this._queryOne('SELECT COALESCE(MAX(id), 0) AS maxId FROM tokens');
+        const maxId = Number(maxRow?.maxId) || 0;
+        if (maxId === 0) {
+            this._run("DELETE FROM sqlite_sequence WHERE name = 'tokens'");
+        } else {
+            const updated = this._run(
+                "UPDATE sqlite_sequence SET seq = ? WHERE name = 'tokens'",
+                [maxId],
+            );
+            if (updated === 0) {
+                this._run(
+                    "INSERT INTO sqlite_sequence (name, seq) VALUES ('tokens', ?)",
+                    [maxId],
+                );
+            }
+        }
+    }
+
+    _compactTokenIds() {
+        const rows = this._queryAll('SELECT id FROM tokens ORDER BY id ASC');
+        const hasGap = rows.some((row, idx) => Number(row.id) !== idx + 1);
+        if (!hasGap) {
+            this._syncTokenSequence();
+            return false;
+        }
+
+        this._transaction(() => {
+            const hasNonPositive = rows.some(row => Number(row.id) < 1);
+            if (hasNonPositive) {
+                for (let i = 0; i < rows.length; i++) {
+                    this._run('UPDATE tokens SET id = ? WHERE id = ?', [-(i + 1), Number(rows[i].id)]);
+                }
+                for (let i = 0; i < rows.length; i++) {
+                    this._run('UPDATE tokens SET id = ? WHERE id = ?', [i + 1, -(i + 1)]);
+                }
+            } else {
+                for (let i = 0; i < rows.length; i++) {
+                    const currentId = Number(rows[i].id);
+                    const nextId = i + 1;
+                    if (currentId !== nextId) {
+                        this._run('UPDATE tokens SET id = ? WHERE id = ?', [nextId, currentId]);
+                    }
+                }
+            }
+            this._syncTokenSequence();
+        }, { persist: false });
+        return true;
+    }
+
+    _allocateTokenIds(count) {
+        if (count <= 0) return [];
+        const existingIds = this._queryAll('SELECT id FROM tokens ORDER BY id ASC')
+            .map(row => Number(row.id));
+        const allocated = [];
+        let candidate = 1;
+        let idx = 0;
+
+        while (allocated.length < count) {
+            while (idx < existingIds.length && existingIds[idx] < candidate) {
+                idx++;
+            }
+            if (idx < existingIds.length && existingIds[idx] === candidate) {
+                candidate++;
+                idx++;
+            } else {
+                allocated.push(candidate);
+                candidate++;
+            }
+        }
+        return allocated;
+    }
+
     addToken(rawInput) {
         const token = parseValidatedToken(rawInput);
 
@@ -463,15 +542,18 @@ class DatabaseManager {
         }
 
         const now = Date.now();
-        this._run(
-            `INSERT INTO tokens (token, username, avatar_url, status, last_error, message_count, last_channel_id, last_message_time, created_at)
-             VALUES (?, NULL, NULL, 'idle', NULL, 0, NULL, NULL, ?)`,
-            [token, now],
-        );
-        const insertedId = this._queryOne('SELECT last_insert_rowid() AS id').id;
-        this._persist();
+        let nextId = 1;
+        this._transaction(() => {
+            [nextId] = this._allocateTokenIds(1);
+            this._run(
+                `INSERT INTO tokens (id, token, username, avatar_url, status, last_error, message_count, last_channel_id, last_message_time, created_at)
+                 VALUES (?, ?, NULL, NULL, 'idle', NULL, 0, NULL, NULL, ?)`,
+                [nextId, token, now],
+            );
+            this._syncTokenSequence();
+        });
 
-        return this.getTokenById(insertedId);
+        return this.getTokenById(nextId);
     }
 
     addTokensBulk(entries) {
@@ -518,20 +600,21 @@ class DatabaseManager {
         }
 
         const now = Date.now();
-        const insertedIds = [];
+        let allocatedIds = [];
 
         this._transaction(() => {
-            for (const token of validToInsert) {
+            allocatedIds = this._allocateTokenIds(validToInsert.length);
+            for (let i = 0; i < validToInsert.length; i++) {
                 this._run(
-                    `INSERT INTO tokens (token, username, avatar_url, status, last_error, message_count, last_channel_id, last_message_time, created_at)
-                     VALUES (?, NULL, NULL, 'idle', NULL, 0, NULL, NULL, ?)`,
-                    [token, now],
+                    `INSERT INTO tokens (id, token, username, avatar_url, status, last_error, message_count, last_channel_id, last_message_time, created_at)
+                     VALUES (?, ?, NULL, NULL, 'idle', NULL, 0, NULL, NULL, ?)`,
+                    [allocatedIds[i], validToInsert[i], now],
                 );
-                insertedIds.push(this._queryOne('SELECT last_insert_rowid() AS id').id);
             }
+            this._syncTokenSequence();
         });
 
-        const added = insertedIds
+        const added = allocatedIds
             .map(id => this.getTokenById(id))
             .filter(Boolean);
 
@@ -634,11 +717,18 @@ class DatabaseManager {
     }
 
     removeToken(id) {
-        const changes = this._run('DELETE FROM tokens WHERE id = ?', [Number(id)]);
-        if (changes > 0) {
+        let removed = false;
+        this._transaction(() => {
+            const changes = this._run('DELETE FROM tokens WHERE id = ?', [Number(id)]);
+            if (changes > 0) {
+                removed = true;
+                this._syncTokenSequence();
+            }
+        }, { persist: false });
+        if (removed) {
             this._persist();
         }
-        return changes > 0;
+        return removed;
     }
 
     getStats() {

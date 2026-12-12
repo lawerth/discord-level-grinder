@@ -40,6 +40,9 @@ const STRINGS = {
 };
 
 const THEME_STORAGE_KEY = 'dlg_theme';
+const ACCOUNT_PAGE_SIZE_KEY = 'dlg_accounts_page_size';
+const ALLOWED_PAGE_SIZES = [10, 20, 50, 100];
+const DEFAULT_PAGE_SIZE = 20;
 
 const appState = {
     auth: null,
@@ -52,6 +55,8 @@ const appState = {
     knownAccountIds: null,
     knownChannels: null,
     accountSearchQuery: '',
+    accountPage: 1,
+    accountPageSize: DEFAULT_PAGE_SIZE,
 };
 
 function resolveTheme(pref) {
@@ -356,6 +361,16 @@ function updateModeThumb(instant = false) {
     positionSlidingEl(thumb, activeBtn.offsetLeft, activeBtn.offsetWidth, instant);
 }
 
+function updatePageSizeThumb(instant = false) {
+    const thumb = $('page-size-thumb');
+    const activeBtn = document.querySelector('.page-size-btn.active');
+    const bar = $('accounts-pagination-bar');
+    if (!thumb || !activeBtn || !bar || bar.classList.contains('hidden') || $('view-app').classList.contains('hidden')) return;
+    if (activeBtn.offsetWidth <= 0) return;
+
+    positionSlidingEl(thumb, activeBtn.offsetLeft, activeBtn.offsetWidth, instant);
+}
+
 function showView(viewId) {
     for (const id of ['view-setup', 'view-login', 'view-app']) {
         $(id).classList.toggle('hidden', id !== viewId);
@@ -365,6 +380,7 @@ function showView(viewId) {
         requestAnimationFrame(() => {
             updateTabIndicator(true);
             updateModeThumb(true);
+            updatePageSizeThumb(true);
         });
     } else if (appState.accountSearchQuery) {
         setAccountSearchQuery('', { syncInput: true });
@@ -386,6 +402,7 @@ function setActiveTab(tabName) {
         updateTabIndicator(false);
         if (target === 'accounts') {
             updateModeThumb(true);
+            updatePageSizeThumb(true);
         }
     });
 }
@@ -534,6 +551,145 @@ function matchesAccountQuery(acc, query) {
     return terms.every(term => haystack.includes(term));
 }
 
+function getPaginationItems(currentPage, totalPages) {
+    if (totalPages <= 7) {
+        return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    if (currentPage <= 4) {
+        return [1, 2, 3, 4, 5, '...', totalPages];
+    }
+    if (currentPage >= totalPages - 3) {
+        return [1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+    }
+    return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
+}
+
+function syncPageSizeButtons(pageSize, { animate = false } = {}) {
+    document.querySelectorAll('.page-size-btn').forEach(btn => {
+        const isActive = Number(btn.dataset.pageSize) === pageSize;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+    });
+    requestAnimationFrame(() => updatePageSizeThumb(!animate));
+}
+
+function renderAccountsPagination({ totalCount, matchedCount, page, pageSize, totalPages, startIdx, endIdx, hasQuery }) {
+    const bar = $('accounts-pagination-bar');
+    if (!bar) return;
+
+    if (totalCount === 0 || matchedCount === 0) {
+        bar.classList.add('hidden');
+        return;
+    }
+
+    const wasHidden = bar.classList.contains('hidden');
+    bar.classList.remove('hidden');
+    $('accounts-range-summary').textContent = hasQuery
+        ? `Showing ${startIdx + 1}–${endIdx} of ${matchedCount} matches`
+        : `Showing ${startIdx + 1}–${endIdx} of ${matchedCount}`;
+
+    if (wasHidden) {
+        syncPageSizeButtons(pageSize, { animate: false });
+    }
+
+    $('btn-page-prev').disabled = page <= 1;
+    $('btn-page-next').disabled = page >= totalPages;
+    $('accounts-page-compact').textContent = `Page ${page} of ${totalPages}`;
+
+    const pagesEl = $('accounts-pagination-pages');
+    const renderKey = `${page}:${totalPages}`;
+    if (pagesEl.dataset.renderKey === renderKey) return;
+
+    pagesEl.dataset.renderKey = renderKey;
+    pagesEl.innerHTML = '';
+
+    for (const item of getPaginationItems(page, totalPages)) {
+        if (item === '...') {
+            const dots = document.createElement('span');
+            dots.className = 'pagination-ellipsis';
+            dots.setAttribute('aria-hidden', 'true');
+            dots.textContent = '…';
+            pagesEl.appendChild(dots);
+            continue;
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn btn-xs pagination-page-btn${item === page ? ' active' : ''}`;
+        btn.textContent = String(item);
+        btn.setAttribute('aria-label', `Page ${item}`);
+        if (item === page) {
+            btn.setAttribute('aria-current', 'page');
+        } else {
+            btn.addEventListener('click', () => setAccountPage(item));
+        }
+        pagesEl.appendChild(btn);
+    }
+}
+
+function triggerTablePageAnimation() {
+    const tbody = $('accounts-tbody');
+    if (!tbody) return;
+    tbody.classList.remove('tbody-page-in');
+    void tbody.offsetWidth;
+    tbody.classList.add('tbody-page-in');
+}
+
+function setAccountPage(nextPage, { scrollIntoView = true } = {}) {
+    const parsed = Math.max(1, Math.floor(Number(nextPage) || 1));
+    if (parsed === appState.accountPage) return;
+
+    appState.accountPage = parsed;
+    if (appState.snapshot) {
+        applyAccountFilter(appState.snapshot.accounts || []);
+        triggerTablePageAnimation();
+    }
+
+    if (scrollIntoView) {
+        const card = $('accounts-card');
+        if (card) {
+            const rect = card.getBoundingClientRect();
+            if (rect.top < 116) {
+                const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+            }
+        }
+    }
+}
+
+function setAccountPageSize(rawSize) {
+    const size = Number(rawSize);
+    if (!ALLOWED_PAGE_SIZES.includes(size) || size === appState.accountPageSize) return;
+
+    const firstVisibleIndex = (appState.accountPage - 1) * appState.accountPageSize;
+    appState.accountPageSize = size;
+    appState.accountPage = Math.floor(firstVisibleIndex / size) + 1;
+
+    try {
+        localStorage.setItem(ACCOUNT_PAGE_SIZE_KEY, String(size));
+    } catch { }
+
+    syncPageSizeButtons(size, { animate: true });
+
+    if (appState.snapshot) {
+        applyAccountFilter(appState.snapshot.accounts || []);
+        triggerTablePageAnimation();
+    }
+}
+
+function initAccountPagination() {
+    let savedSize = DEFAULT_PAGE_SIZE;
+    try {
+        const parsed = Number(localStorage.getItem(ACCOUNT_PAGE_SIZE_KEY));
+        if (ALLOWED_PAGE_SIZES.includes(parsed)) {
+            savedSize = parsed;
+        }
+    } catch { }
+
+    appState.accountPageSize = savedSize;
+    syncPageSizeButtons(savedSize, { animate: false });
+}
+
 function applyAccountFilter(accounts) {
     const tbody = $('accounts-tbody');
     const summaryEl = $('accounts-summary');
@@ -542,25 +698,41 @@ function applyAccountFilter(accounts) {
     const query = normalizeAccountSearchQuery(rawQuery);
 
     if (list.length === 0) {
+        appState.accountPage = 1;
         summaryEl.textContent = '0 total';
         $('accounts-no-match-row')?.remove();
+        renderAccountsPagination({ totalCount: 0, matchedCount: 0 });
         return;
     }
 
-    const accountById = new Map();
+    const matchedAccounts = [];
     for (const acc of list) {
-        accountById.set(acc.id, acc);
+        if (matchesAccountQuery(acc, query)) {
+            matchedAccounts.push(acc);
+        }
     }
 
-    let visibleCount = 0;
+    const matchedCount = matchedAccounts.length;
+    const pageSize = ALLOWED_PAGE_SIZES.includes(appState.accountPageSize)
+        ? appState.accountPageSize
+        : DEFAULT_PAGE_SIZE;
+    const totalPages = Math.max(1, Math.ceil(matchedCount / pageSize));
+    const currentPage = Math.min(Math.max(1, appState.accountPage), totalPages);
+    appState.accountPage = currentPage;
+
+    const startIdx = matchedCount > 0 ? (currentPage - 1) * pageSize : 0;
+    const endIdx = Math.min(matchedCount, startIdx + pageSize);
+    const pageIds = new Set();
+    for (let i = startIdx; i < endIdx; i++) {
+        pageIds.add(matchedAccounts[i].id);
+    }
+
     let lastVisibleRow = null;
     for (const row of tbody.querySelectorAll('tr[data-account-id]')) {
         row.classList.remove('is-last-visible');
-        const acc = accountById.get(Number(row.dataset.accountId));
-        const matched = acc ? matchesAccountQuery(acc, query) : false;
+        const matched = pageIds.has(Number(row.dataset.accountId));
         row.classList.toggle('hidden', !matched);
         if (matched) {
-            visibleCount++;
             lastVisibleRow = row;
         }
     }
@@ -569,11 +741,11 @@ function applyAccountFilter(accounts) {
     }
 
     summaryEl.textContent = query
-        ? `${visibleCount} / ${list.length} shown`
+        ? `${matchedCount} / ${list.length} matching`
         : `${list.length} total`;
 
     const existingNoMatch = $('accounts-no-match-row');
-    if (visibleCount === 0) {
+    if (matchedCount === 0) {
         if (existingNoMatch) {
             const querySpan = existingNoMatch.querySelector('.search-empty-query');
             if (querySpan) querySpan.textContent = rawQuery;
@@ -614,11 +786,23 @@ function applyAccountFilter(accounts) {
     } else if (existingNoMatch) {
         existingNoMatch.remove();
     }
+
+    renderAccountsPagination({
+        totalCount: list.length,
+        matchedCount,
+        page: currentPage,
+        pageSize,
+        totalPages,
+        startIdx,
+        endIdx,
+        hasQuery: Boolean(query),
+    });
 }
 
 function setAccountSearchQuery(rawValue, { syncInput = false } = {}) {
     const value = String(rawValue || '');
     appState.accountSearchQuery = value;
+    appState.accountPage = 1;
 
     const input = $('input-account-search');
     if (syncInput && input && input.value !== value) {
@@ -680,7 +864,6 @@ function renderAccounts(accounts) {
         if (!existingRows.has(acc.id)) newRowsAdded++;
     }
     const animateNewRows = !isInitialLoad && newRowsAdded <= 25;
-    const fragment = document.createDocumentFragment();
 
     for (const acc of accounts) {
         let tr = existingRows.get(acc.id);
@@ -691,6 +874,7 @@ function renderAccounts(accounts) {
             tr.dataset.accountId = String(acc.id);
             if (animateNewRows && !appState.knownAccountIds.has(acc.id)) {
                 tr.classList.add('row-enter');
+                tr.addEventListener('animationend', () => tr.classList.remove('row-enter'), { once: true });
             }
             appState.knownAccountIds.add(acc.id);
 
@@ -788,7 +972,6 @@ function renderAccounts(accounts) {
             tdActions.appendChild(actionsWrap);
 
             tr.append(tdId, tdAcc, tdTok, tdStatus, tdMsgs, tdCh, tdTime, tdActions);
-            fragment.appendChild(tr);
         }
 
         // Update cell values in place (zero flicker on 1s SSE ticks)
@@ -838,8 +1021,16 @@ function renderAccounts(accounts) {
         }
     }
 
-    if (fragment.childNodes.length > 0) {
-        tbody.appendChild(fragment);
+    if (newRowsAdded > 0) {
+        let nextAnchor = $('accounts-no-match-row') || null;
+        for (let i = accounts.length - 1; i >= 0; i--) {
+            const row = existingRows.get(accounts[i].id);
+            if (!row) continue;
+            if (!row.isConnected) {
+                tbody.insertBefore(row, nextAnchor);
+            }
+            nextAnchor = row;
+        }
     }
 
     applyAccountFilter(accounts);
@@ -1342,6 +1533,12 @@ function bindEvents() {
         $('input-account-search').focus();
     });
 
+    $('btn-page-prev').addEventListener('click', () => setAccountPage(appState.accountPage - 1));
+    $('btn-page-next').addEventListener('click', () => setAccountPage(appState.accountPage + 1));
+    document.querySelectorAll('.page-size-btn').forEach(btn => {
+        btn.addEventListener('click', () => setAccountPageSize(btn.dataset.pageSize));
+    });
+
     $('input-bulk-file').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -1591,12 +1788,14 @@ function bindEvents() {
     window.addEventListener('resize', () => {
         updateTabIndicator(true);
         updateModeThumb(true);
+        updatePageSizeThumb(true);
     });
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
     initTheme();
     initSecretToggles();
+    initAccountPagination();
     bindEvents();
     setActiveTab('overview');
     try {

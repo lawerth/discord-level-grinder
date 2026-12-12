@@ -128,7 +128,7 @@ class State extends EventEmitter {
     }
 
     getAccounts() {
-        return Array.from(this._accountMap.values());
+        return Array.from(this._accountMap.values()).sort((a, b) => a.id - b.id);
     }
 
     getInvalidAccounts() {
